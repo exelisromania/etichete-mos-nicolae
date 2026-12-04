@@ -6,4 +6,4 @@ Deschide pagina: https://exelisromania.github.io/etichete-mos-nicolae/
 
 Totul rulează în browser. Numele și adresele scrise rămân doar pe calculatorul tău.
 
-Powered by Radu Andrei. © 2026 Radu Andrei. Toate drepturile rezervate.
+Powered by Exelis. © 2026 Radu Andrei. Toate drepturile rezervate.
