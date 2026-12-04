@@ -734,7 +734,9 @@ button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 .grp h2 small{font:600 14px Nunito,sans-serif;color:var(--mut);margin-left:10px}
 .grp h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 0}
 .gdl{margin-left:14px;align-self:center;font:800 14px Nunito,sans-serif;background:#1f8a4c;color:#fff;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;box-shadow:0 2px 0 #0f5a30}
-.gdl:hover{background:#23a058}.gdl:disabled{opacity:.75;cursor:progress}
+.gdl:hover{background:#23a058}
+.iab{background:#ffd166;color:#5a1a00;font:700 15px/1.35 Nunito,sans-serif;padding:12px 16px;text-align:center;position:relative;z-index:5}
+@media print{.iab{display:none!important}}.gdl.ready,#dlpdf.ready{background:#ffd166!important;color:#5a1a00!important;box-shadow:0 2px 0 #c9961f;animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.04)}}.gdl:disabled{opacity:.75;cursor:progress}
 @media (max-width:600px){.gdl{margin-left:0;width:100%}}
 .sheet{background:#fff;width:210mm;max-width:100%;padding:8mm;box-shadow:0 1px 3px #0002,0 8px 24px -12px #0003;border-radius:2px}
 .sheet+.sheet{margin-top:14px}
@@ -1609,7 +1611,7 @@ const render=()=>{
  const keys=st.style==='toate'?Object.keys(STY):[st.style];
  const cw=Math.min(19,Math.max(3,parseFloat(String(D.cw).replace(',','.'))||7));
  const cc=Math.min(30,Math.max(1,parseInt(D.cc,10)||1));document.getElementById('ccwrap').hidden=st.copies!=='custom';
- const w=st.size==='custom'?cw*10:SIZES[st.size][0],n=st.copies==='custom'?cc:+st.copies;uid=0;LW=w;
+ const w=st.size==='custom'?cw*10:SIZES[st.size][0],n=st.copies==='custom'?cc:+st.copies;uid=0;LW=w;['dlpdf','dlhtml'].forEach(id=>{const b=document.getElementById(id);if(b&&b._ready)btnReset(b)});
  const hh=w/1.5,per=Math.max(1,Math.floor((194+3.01)/(w+3)))*Math.max(1,Math.floor((281+3.01)/(hh+3)));
  const sz=st.size==='custom'?`${String(cw).replace('.',',')}×${(cw/1.5).toFixed(1).replace('.',',')} cm`:SIZES[st.size][1];
  document.getElementById('cwrap').hidden=st.size!=='custom';
@@ -1640,16 +1642,29 @@ const pr=document.getElementById('pr');
 if(!framed){pr.hidden=false;pr.addEventListener('click',()=>window.print())}
 let dl;
 const getDl=async()=>{if(dl!==undefined)return dl;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}return dl};
+const MOB=(()=>{try{return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))}catch(e){return false}})();
+const IOS=(()=>{try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))}catch(e){return false}})();
+const INAPP=(()=>{try{return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|WhatsApp|Line\/|TikTok|musical_ly/i.test(navigator.userAgent)}catch(e){return false}})();
+const IAMSG='Ești în browserul din aplicație (Facebook/Instagram/WhatsApp), care nu poate salva fișiere. Apasă ⋯ sus și alege „Deschide în browser” (Chrome sau Safari).';
+const btnText=(btn,t)=>{if(btn.classList.contains('gdl'))btn.textContent=t;else{if(!btn.dataset.orig)btn.dataset.orig=btn.textContent;btn.textContent=t}};
+const btnReset=btn=>{btn._ready=null;btn.classList.remove('ready');if(btn.dataset.orig){btn.textContent=btn.dataset.orig}else if(btn.dataset.bt){btn.textContent=btn.dataset.bt}};
+const deliver=async(r,btn)=>{
+ const blob=r.data instanceof Blob?r.data:new Blob([r.data],{type:'text/html'});
+ if(IOS&&navigator.canShare){try{const f=new File([blob],r.filename,{type:blob.type||'application/pdf'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:r.filename});say('Gata: '+r.filename);return true}}catch(e){if(e&&e.name==='AbortError'){say('Salvarea a fost anulată.');return false}}}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=r.filename;a.rel='noopener';if(MOB)a.target='_blank';document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000);say('Gata: '+r.filename);return true};
+if(INAPP){const b=document.createElement('div');b.className='iab';b.textContent='⚠️ '+IAMSG;document.body.prepend(b)}
 const save=async(filename,dataP,btn)=>{
- const bt=btn.classList.contains('gdl')?btn.textContent:null;if(bt)btn.textContent='Se pregătește…';
- btn.disabled=true;say('Pregătesc fișierul…');
+ if(btn._ready){const r=btn._ready;btnReset(btn);await deliver(r,btn);btnText(btn,'✓ Salvat');setTimeout(()=>btnReset(btn),2500);return}
+ if(btn.classList.contains('gdl'))btn.dataset.bt=btn.textContent;
+ btnText(btn,'Se pregătește…');btn.disabled=true;say(INAPP?IAMSG:'Pregătesc fișierul…');
  try{
   const data=await dataP();
   const d=framed?await getDl():null;
-  if(d){await d.save({filename,data});say('Gata: '+filename+' a fost salvat.')}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/html'}));a.download=filename;document.body.append(a);a.click();a.remove();say('Gata.')}
- }catch(e){say(e&&e.code==='declined'?'Descărcarea a fost anulată.':e&&e.code==='empty'?'Nu e nicio etichetă de pus în PDF: scrie întâi numele.':'Nu am putut face fișierul aici. Încearcă „Descarcă foaia de printat”.')}
- btn.disabled=false;if(bt){btn.textContent=/^Gata/.test(msg.textContent)?'✓ Descărcat':bt;setTimeout(()=>btn.textContent=bt,2500)}
+  if(d){await d.save({filename,data});say('Gata: '+filename+' a fost salvat.');btnText(btn,'✓ Descărcat');setTimeout(()=>btnReset(btn),2500)}
+  else if(MOB){btn._ready={filename,data};btn.classList.add('ready');btnText(btn,'📥 Gata! Atinge ca să salvezi');say(INAPP?IAMSG:'PDF-ul e gata. Atinge butonul încă o dată ca să-l salvezi.')}
+  else{await deliver({filename,data},btn);btnText(btn,'✓ Descărcat');setTimeout(()=>btnReset(btn),2500)}
+ }catch(e){btnReset(btn);say(e&&e.code==='declined'?'Descărcarea a fost anulată.':e&&e.code==='empty'?'Nu e nicio etichetă de pus în PDF: scrie întâi numele.':'Nu am putut face fișierul aici. Încearcă „Descarcă foaia de printat”.')}
+ btn.disabled=false;
 };
 const fname=()=>{const n=names().map(x=>x.replace(/[\\/:*?"<>|\s]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean),p2=v=>String(v).padStart(2,'0'),t=new Date();
  const nm=n.length?(n.length>3?n.slice(0,3).join('-')+'-si-inca-'+(n.length-3):n.join('-')):'etichete';
